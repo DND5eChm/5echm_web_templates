@@ -58,6 +58,7 @@
   var lastTrackedPage = "";
   var bookCatalog = Array.isArray(window.WebHelpBookCatalog) ? window.WebHelpBookCatalog : [];
   var selectedBookKey = "";
+  var lookup = null;
 
   function readStorage(key) {
     try {
@@ -144,7 +145,11 @@
     if (!relativePath || mode === "none") return;
     try {
       var target = new URL(window.location.href);
-      target.searchParams.set("page", decodeURIComponent(relativePath));
+      var hash = contentFrame.contentWindow.location.hash;
+      var page = decodeURIComponent(relativePath + hash);
+      if (target.searchParams.get("page") === page) return;
+      if (target.hash.startsWith("#quote=")) target.hash = "";
+      target.searchParams.set("page", page);
       if (mode === "push") {
         window.history.pushState({ page: relativePath }, "", target.href);
       } else {
@@ -165,8 +170,34 @@
   }
 
   function topicUrl(value) {
-    var path = canonicalTopicPath(value);
-    return path ? "topics/" + path : "";
+    var index = value.indexOf("#");
+    var path = canonicalTopicPath(index < 0 ? value : value.slice(0, index));
+    return path ? "topics/" + path + (index < 0 ? "" : value.slice(index)) : "";
+  }
+
+  function openEntry(page, restoring) {
+    var path = topicUrl(page);
+    if (!path) return;
+    var url = new URL(path, window.location.href);
+    if (!restoring && page !== getQueryPage()) {
+      var target = new URL(window.location.href);
+      target.searchParams.set("page", page);
+      if (target.hash.startsWith("#quote=")) target.hash = "";
+      window.history.pushState({ page: page }, "", target.href);
+    }
+    closeDrawer();
+    // The shell owns this history entry, so do not also push an iframe entry.
+    try {
+      var view = contentFrame.contentWindow;
+      if (view.location.href === url.href) {
+        var anchor = view.document.getElementById(decodeURIComponent(url.hash.slice(1)));
+        if (anchor) anchor.scrollIntoView();
+      } else {
+        view.location.replace(url.href);
+      }
+    } catch (error) {
+      contentFrame.src = url.href;
+    }
   }
 
   function navigate(url, options) {
@@ -493,6 +524,7 @@
     }
     if (doc.documentElement.getAttribute("data-shell-events") !== "true") {
       doc.documentElement.setAttribute("data-shell-events", "true");
+      doc.addEventListener("keydown", searchShortcut);
       doc.addEventListener("click", function (event) {
         var link = event.target.closest ? event.target.closest('a[target="content"], .result-item') : null;
         if (link && isMobile()) window.setTimeout(closeDrawer, 30);
@@ -859,6 +891,15 @@
     if (!doc || !doc.documentElement || !doc.body) return;
     applyDocumentPreferences(doc, "topic");
     enhanceHomePage(doc);
+    if (!doc.documentElement.hasAttribute("data-shell-events")) {
+      doc.documentElement.setAttribute("data-shell-events", "true");
+      doc.addEventListener("keydown", searchShortcut);
+      doc.defaultView.addEventListener("hashchange", function () {
+        updatePageUrl(currentTopicRelativePath(), "replace");
+        trackPageView(currentTopicRelativePath());
+      });
+    }
+    if (lookup) lookup.attach(doc);
     if (doc.title) document.title = doc.title + " - " + projectTitle;
   }
 
@@ -947,6 +988,19 @@
     });
   }
 
+  function startSearch() {
+    if (lookup && lookup.ready()) lookup.open(globalSearchInput.value);
+    else if (isMobile()) openSearch(globalSearchInput.value || readStorage("lastSearch") || "");
+    else globalSearchInput.focus();
+  }
+
+  function searchShortcut(event) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      startSearch();
+    }
+  }
+
   function setupEvents() {
     sidebarToggle.addEventListener("click", toggleSidebar);
     sidebarCollapse.addEventListener("click", function () { setSidebarCollapsed(true, true); });
@@ -967,7 +1021,7 @@
       event.preventDefault();
       openSearch(globalSearchInput.value);
     });
-    mobileSearchButton.addEventListener("click", function () { openSearch(globalSearchInput.value || readStorage("lastSearch") || ""); });
+    mobileSearchButton.addEventListener("click", startSearch);
     themeButton.addEventListener("click", cycleTheme);
     themeSelect.addEventListener("change", function () { applyTheme(themeSelect.value, true); });
     fontAdjustButton.addEventListener("click", function () {
@@ -997,10 +1051,7 @@
       }
     });
     window.addEventListener("popstate", function () {
-      var path = topicUrl(getQueryPage());
-      if (!path) return;
-      nextHistoryMode = "none";
-      navigate(path, { history: "none" });
+      openEntry(getQueryPage() || body.getAttribute("data-default-page"), true);
     });
     window.addEventListener("message", function (event) {
       var data = event && event.data;
@@ -1019,13 +1070,8 @@
       } catch (error) {}
       if (currentUrl !== targetUrl) navigate(targetUrl, { history: "push" });
     });
+    document.addEventListener("keydown", searchShortcut);
     document.addEventListener("keydown", function (event) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        if (isMobile()) openSearch(globalSearchInput.value);
-        else globalSearchInput.focus();
-        return;
-      }
       if (event.key === "Escape") {
         if (body.classList.contains("drawer-open")) closeDrawer();
         closeMoreMenu();
@@ -1059,6 +1105,15 @@
     if (isMobile()) closeDrawer();
     else setSidebarCollapsed(sidebarCollapsedByDefault(), false);
     setupEvents();
+    if (window.WebHelpLookup && /^https?:$/.test(location.protocol)) {
+      lookup = window.WebHelpLookup({
+        input: globalSearchInput, frame: contentFrame, read: readStorage, write: writeStorage,
+        navigate: openEntry, fullText: function (query) {
+          setSidebarCollapsed(false, false);
+          openSearch(query);
+        }
+      });
+    }
     setView(viewFromStorage(), { persist: false });
     var initialPath = initialTopicUrl();
     if (initialPath) contentFrame.src = initialPath;

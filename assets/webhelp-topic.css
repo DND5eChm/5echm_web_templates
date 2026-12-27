@@ -1,4 +1,4 @@
-:root {
+:root, html.webhelp-preview {
   --topic-bg: #f4f5f7;
   --topic-surface: #ffffff;
   --topic-surface-muted: #f7f7f8;
@@ -19,7 +19,7 @@
   background: var(--topic-bg);
 }
 
-:root[data-webhelp-theme="dark"] {
+:root[data-webhelp-theme="dark"], html.webhelp-preview[data-webhelp-theme="dark"] {
   --topic-bg: #111315;
   --topic-surface: #17191c;
   --topic-surface-muted: #1e2125;
@@ -36,6 +36,25 @@
   --scrollbar-thumb-hover: rgba(231, 233, 236, 0.48);
   --scrollbar-track: transparent;
   color-scheme: dark;
+}
+
+[data-lookup-term][aria-haspopup] {
+  cursor: pointer;
+  scroll-margin-block-start: 1em;
+}
+
+u[data-lookup-term] {
+  text-decoration: underline dotted var(--topic-accent);
+  text-underline-offset: 3px;
+}
+
+[data-lookup-term][aria-haspopup]:is(:hover, :focus-visible, :target) {
+  background-color: var(--topic-accent-soft);
+  outline: 1px solid var(--topic-border);
+}
+
+[data-lookup-term][aria-haspopup]:focus-visible {
+  outline: 2px solid var(--topic-link);
 }
 
 html,
@@ -262,6 +281,48 @@ html.webhelp-topic-document :not(pre) > code {
 
 html.webhelp-topic-document table {
   border-collapse: collapse;
+}
+
+/* The lookup panel supplies the page margins and scroll container. */
+html.webhelp-preview, html.webhelp-preview body {
+  padding: 0 !important;
+  background: var(--topic-surface);
+  min-height: 0;
+}
+html.webhelp-preview body > :first-child { margin-top: 0; }
+html.webhelp-preview body > :last-child { margin-bottom: 0; }
+html.webhelp-preview body div {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+html.webhelp-preview body :is(.stat-block, .little-paper) {
+  margin-inline: 0 !important;
+  max-width: 100%;
+}
+html.webhelp-preview body img { height: auto !important; }
+html.webhelp-preview :is(.preview-illustrated, .preview-illustrated > tbody,
+  .preview-illustrated > tbody > tr, .preview-illustrated > tbody > tr > td) {
+  display: block;
+  width: 100% !important;
+  padding: 0;
+}
+html.webhelp-preview .webhelp-table-scroll > table.table-enhanced {
+  min-width: min-content;
+  margin: 0;
+}
+html.webhelp-preview .webhelp-table-scroll > table.table-enhanced :is(th, td) {
+  overflow-wrap: normal;
+}
+html.webhelp-preview .stat-block > .webhelp-table-scroll { margin: 0; }
+html.webhelp-preview[data-webhelp-theme="dark"] :is(u, u em, u i, h5, h6) {
+  color: var(--topic-accent);
+}
+html.webhelp-preview[data-webhelp-theme="dark"] :is([bgcolor], .little-paper, [style*="background-color" i]) {
+  background-color: var(--topic-surface-muted) !important;
+  color: var(--topic-text) !important;
+}
+html.webhelp-preview[data-webhelp-theme="dark"] :is(font[color], [style*="color:" i]) {
+  color: var(--topic-text) !important;
 }
 
 html.webhelp-topic-document th,
