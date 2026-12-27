@@ -57,6 +57,8 @@
   var preferredNavigationNode = -1;
   var lastTrackedPage = "";
   var bookCatalog = Array.isArray(window.WebHelpBookCatalog) ? window.WebHelpBookCatalog : [];
+  var shelfRecords = [];
+  var indexedContents = new WeakSet();
   var selectedBookKey = "";
   var lookup = null;
 
@@ -568,7 +570,7 @@
     var heading = createHomeElement(doc, "div", "webhelp-bookshelf-heading");
     var title = createHomeElement(doc, "h2", "webhelp-bookshelf-title", "书架");
     title.id = "webhelpBookshelfTitle";
-    var copy = createHomeElement(doc, "p", "webhelp-bookshelf-copy", "按出版先后排列；书脊越高，站内收录条目越多。选择书籍可查看其目录。");
+    var copy = createHomeElement(doc, "p", "webhelp-bookshelf-copy", "书脊越高，站内收录条目越多。选择书籍可查看其目录。");
     heading.appendChild(title);
     heading.appendChild(copy);
 
@@ -596,6 +598,7 @@
   function currentContentsApi() {
     if (currentView !== "contents") return null;
     try {
+      if (!navFrame.contentDocument || navFrame.contentDocument.readyState === "loading") return null;
       return navFrame.contentWindow.WebHelpContents || null;
     } catch (error) {
       return null;
@@ -609,7 +612,33 @@
   }
 
   function bookByKey(key) {
+    var record = shelfRecords.find(function (entry) { return entry.book.key === key; });
+    if (record) return record.book;
     return bookCatalog.find(function (book) { return book.key === key; }) || null;
+  }
+
+  function availableBooks(api) {
+    if (!api || indexedContents.has(api)) return shelfRecords;
+    var books = bookCatalog.slice();
+    (window.WebHelpBookCollections || []).forEach(function (collection) {
+      var parent = api.getBookOutline(collection);
+      if (!parent) return;
+      parent.children.forEach(function (child) {
+        if (child.id === parent.id) return;
+        books.push({
+          key: collection.section + "-" + child.id,
+          nodeId: child.id,
+          title: child.title.replace(/\*|new!/ig, "").trim(),
+          section: collection.section,
+          abbreviation: collection.abbreviation
+        });
+      });
+    });
+    shelfRecords = books.map(function (book) {
+      return { book: book, outline: outlineForBook(api, book) };
+    }).filter(function (record) { return record.outline; });
+    indexedContents.add(api);
+    return shelfRecords;
   }
 
   function outlineForBook(api, book, seen) {
@@ -657,11 +686,6 @@
     header.appendChild(meta);
     detail.appendChild(header);
 
-    if (outline.missing) {
-      detail.appendChild(createHomeElement(doc, "p", "webhelp-book-detail-empty", "这本书已列入书目，但当前站点尚未收录可跳转的独立目录。"));
-      return;
-    }
-
     if (!outline.children.length) {
       detail.appendChild(createHomeElement(doc, "p", "webhelp-book-detail-empty", "这本书目前没有可直接跳转的二级目录。"));
       return;
@@ -700,9 +724,7 @@
     if (casesElement.contains(detail)) bookshelf.appendChild(detail);
 
     var api = currentContentsApi();
-    var records = bookCatalog.map(function (book) {
-      return { book: book, outline: outlineForBook(api, book) };
-    });
+    var records = availableBooks(api);
     var maximum = records.reduce(function (value, record) {
       return Math.max(value, record.outline ? record.outline.count : 0);
     }, 0);
@@ -713,7 +735,9 @@
       { key: "official", title: "规则扩展", description: "官方规则补充", compact: true },
       { key: "setting", title: "战役设定", description: "官方世界与设定集" },
       { key: "partner", title: "合作内容", description: "第三方与合作出版物" },
-      { key: "other", title: "其他出版物", description: "站内收录的其他实体出版资源" }
+      { key: "other", title: "其他出版物", description: "其他资源与杂项出版物" },
+      { key: "adventure", title: "模组相关", description: "纸质与电子出版物，不含具体模组内容" },
+      { key: "digital", title: "电子资源", description: "电子出版物与系列分册" }
     ];
 
     casesElement.textContent = "";
@@ -740,7 +764,6 @@
         var book = record.book;
         var count = record.outline ? record.outline.count : 0;
         var button = createHomeElement(doc, "button", "webhelp-book webhelp-book-tone-" + bookshelfTone(book.key));
-        if (api && !record.outline) button.classList.add("webhelp-book-unavailable");
         button.type = "button";
         button.setAttribute("aria-pressed", String(selectedBookKey === book.key));
         button.setAttribute("data-book-key", book.key);
@@ -748,12 +771,14 @@
         button.title = book.title + "（" + book.abbreviation + "），收录 " + count + " 项";
 
         var name = createHomeElement(doc, "span", "webhelp-book-name", book.title);
-        var abbreviation = createHomeElement(doc, "span", "webhelp-book-abbreviation", book.abbreviation);
+        var abbreviation = createHomeElement(doc, "span", "webhelp-book-abbreviation");
+        var parts = book.abbreviation.split(":");
+        abbreviation.append(parts[0]);
+        if (parts.length > 1) abbreviation.append(":", doc.createElement("wbr"), parts.slice(1).join(":"));
         button.appendChild(name);
         button.appendChild(abbreviation);
         button.addEventListener("click", function () {
           selectedBookKey = book.key;
-          renderHomeBookshelf();
           focusSelectedBook();
         });
         caseElement.appendChild(button);
@@ -762,17 +787,19 @@
       (group.compact ? compactTier : casesElement).appendChild(groupElement);
     });
 
-    if (!api) {
-      status.textContent = "选择书籍后将切换到目录并载入章节。";
-      status.hidden = false;
-    } else {
-      var availableCount = records.filter(function (record) { return Boolean(record.outline); }).length;
-      status.textContent = "书目共 " + records.length + " 本，当前站点已匹配 " + availableCount + " 本。";
-      status.hidden = availableCount === records.length;
+    status.hidden = records.length > 0;
+    if (!records.length) {
+      status.textContent = api ? "当前目录暂无可用书籍。" : "正在读取站内藏书……";
+      if (currentView !== "contents") {
+        var load = createHomeElement(doc, "button", "webhelp-book-chapter", "载入书架");
+        load.type = "button";
+        load.addEventListener("click", function () { setView("contents", { persist: true }); });
+        status.replaceChildren(load);
+      }
     }
 
-    var selected = records.find(function (record) { return record.book.key === selectedBookKey; });
-    var selectedOutline = selected && (selected.outline || { count: 0, children: [], missing: true });
+    var selected = api && records.find(function (record) { return record.book.key === selectedBookKey; });
+    var selectedOutline = selected && selected.outline;
     if (selected) {
       var selectedGroup = casesElement.querySelector(".webhelp-bookshelf-group-" + selected.book.section);
       if (/^(core|legacy|official)$/.test(selected.book.section)) {
@@ -785,6 +812,8 @@
   }
 
   function focusSelectedBook() {
+    var api = currentContentsApi();
+    availableBooks(api);
     var book = bookByKey(selectedBookKey);
     if (!book) return;
     if (isMobile()) openDrawer();
@@ -793,7 +822,6 @@
       setView("contents", { persist: true });
       return;
     }
-    var api = currentContentsApi();
     if (!api) return;
     var outline = api.focusBook(book);
     if (!outline && book.memberKeys) {

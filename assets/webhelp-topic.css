@@ -542,7 +542,7 @@ body.webhelp-home {
 
 .webhelp-bookshelf-tier-rules {
   display: grid;
-  grid-template-columns: minmax(180px, 3fr) minmax(250px, 5fr) minmax(300px, 6fr);
+  grid-template-columns: minmax(180px, 3fr) minmax(250px, 5fr) minmax(300px, 8fr);
   align-items: end;
   min-width: 0;
 }
@@ -596,12 +596,14 @@ body.webhelp-home {
 }
 
 .webhelp-bookshelf-group-official { --bookshelf-group-accent: #765427; }
+.webhelp-bookshelf-group-digital,
 .webhelp-bookshelf-group-setting { --bookshelf-group-accent: #28564a; }
 .webhelp-bookshelf-group-legacy { --bookshelf-group-accent: #5b5a57; }
 .webhelp-bookshelf-group-partner { --bookshelf-group-accent: #51406f; }
 .webhelp-bookshelf-group-other { --bookshelf-group-accent: #76512e; }
 
 :root[data-webhelp-theme="dark"] .webhelp-bookshelf-group-official { --bookshelf-group-accent: #d0a55d; }
+:root[data-webhelp-theme="dark"] .webhelp-bookshelf-group-digital,
 :root[data-webhelp-theme="dark"] .webhelp-bookshelf-group-setting { --bookshelf-group-accent: #70ad99; }
 :root[data-webhelp-theme="dark"] .webhelp-bookshelf-group-legacy { --bookshelf-group-accent: #aaa59c; }
 :root[data-webhelp-theme="dark"] .webhelp-bookshelf-group-partner { --bookshelf-group-accent: #a997cd; }
@@ -669,18 +671,6 @@ body.webhelp-home {
   box-shadow: inset 0 12px 18px color-mix(in srgb, var(--bookshelf-group-accent) 4%, transparent);
 }
 
-.webhelp-bookshelf-group-other .webhelp-bookcase {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  gap: 6px;
-}
-
-.webhelp-bookshelf-group-other .webhelp-book {
-  flex: 0 0 auto;
-  justify-self: auto;
-}
-
 .webhelp-book {
   position: relative;
   align-self: end;
@@ -688,6 +678,7 @@ body.webhelp-home {
   display: flex;
   flex-direction: column;
   width: clamp(42px, 4.2vw, 58px);
+  max-width: 100%;
   height: var(--book-height, 156px);
   max-height: 228px;
   margin: 0 0 24px;
@@ -733,22 +724,6 @@ body.webhelp-home {
   transform: translateY(-7px);
 }
 
-.webhelp-book-unavailable {
-  filter: saturate(0.58) brightness(0.88);
-}
-
-.webhelp-book-unavailable::before {
-  position: absolute;
-  top: 8px;
-  left: 4px;
-  width: 5px;
-  height: 5px;
-  background: #dcc99f;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(40, 23, 14, 0.45);
-  content: "";
-}
-
 .webhelp-book-name {
   flex: 1 1 auto;
   align-self: center;
@@ -756,7 +731,8 @@ body.webhelp-home {
   font-family: Georgia, "Noto Serif SC", "Songti SC", serif;
   font-size: clamp(12px, 0.86rem, 15px);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
   line-height: 1.12;
   text-align: start;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
@@ -774,11 +750,10 @@ body.webhelp-home {
   font-family: "Segoe UI", sans-serif;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   line-height: 1.1;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .webhelp-book-tone-0 { --book-color: #54201f; --book-highlight: #7d312c; }
@@ -993,10 +968,6 @@ body.webhelp-home {
     grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
     gap: 0 4px;
     padding-inline: 7px;
-  }
-
-  .webhelp-bookshelf-group-other .webhelp-bookcase {
-    gap: 4px;
   }
 
   .webhelp-book {
