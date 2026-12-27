@@ -184,6 +184,36 @@ html.webhelp-topic-document .letter {
   white-space: normal;
 }
 
+/* Full-width examples must leave room for their original 5% margins. */
+html.webhelp-topic-document div.example {
+  width: auto;
+}
+
+html.webhelp-topic-document div.ex-right {
+  max-width: calc(100% - 24px);
+  margin-right: 0;
+}
+
+/* Both full-width notes and fixed-width monster notes use little-paper. */
+html.webhelp-topic-document div.little-paper {
+  --note-inset: clamp(0px, 4vw, 32px);
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * var(--note-inset));
+  margin-inline: var(--note-inset) !important;
+  padding-inline: clamp(16px, 4vw, 50px);
+}
+
+/* Replace the legacy left: 50% / margin-left: -268px centering. */
+html.webhelp-topic-document div.other {
+  left: auto;
+  margin-inline: auto;
+  max-width: calc(100% - 36px);
+}
+
+html.webhelp-topic-document div.HT {
+  max-width: calc(100% - 10px);
+}
+
 html.webhelp-topic-document .letter {
   height: auto !important;
   max-height: none !important;
